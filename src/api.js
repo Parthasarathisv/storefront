@@ -1,7 +1,11 @@
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 async function request(path, { method = "GET", body, token, headers = {} } = {}) {
-  const finalHeaders = { "Content-Type": "application/json", ...headers };
+  const finalHeaders = {
+  "Content-Type": "application/json",
+  "ngrok-skip-browser-warning": "true",
+  ...headers,
+};
   if (token) {
     finalHeaders["Authorization"] = `Bearer ${token}`;
   }
