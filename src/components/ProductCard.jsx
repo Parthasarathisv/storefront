@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ProductPlaceholder from "./ProductPlaceholder";
 import "./ProductCard.css";
 
@@ -7,18 +7,49 @@ const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
 export default function ProductCard({ product, onAddToCart }) {
   const [qty, setQty] = useState(1);
   const [imageFailed, setImageFailed] = useState(false);
+  const [imageSrc, setImageSrc] = useState(null);
   const outOfStock = product.qty_available <= 0;
+
+  useEffect(() => {
+    let objectUrl;
+    let cancelled = false;
+
+    // Fetch (not a plain <img src>) so we can send the
+    // ngrok-skip-browser-warning header - without it, a device that's never
+    // hit the tunnel URL before gets ngrok's HTML warning page instead of
+    // the image bytes. Harmless / unnecessary once this isn't behind ngrok.
+    fetch(`${API_BASE}/products/${product.id}/image`, {
+      headers: { "ngrok-skip-browser-warning": "true" },
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("no image");
+        return res.blob();
+      })
+      .then((blob) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setImageSrc(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setImageFailed(true);
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [product.id]);
 
   return (
     <div className="product-card">
-      {imageFailed ? (
+      {imageFailed || !imageSrc ? (
         <div className="product-card__image product-card__image--placeholder">
           <ProductPlaceholder />
         </div>
       ) : (
         <img
           className="product-card__image"
-          src={`${API_BASE}/products/${product.id}/image`}
+          src={imageSrc}
           alt={product.name}
           loading="lazy"
           onError={() => setImageFailed(true)}
